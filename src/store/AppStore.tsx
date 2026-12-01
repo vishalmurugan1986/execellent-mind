@@ -140,6 +140,8 @@ type Ctx = {
   resetPin: (key: string, birthday: string, pin: string) => Promise<boolean>;
   /** Changes the signed-in child's PIN. */
   changePin: (pin: string) => Promise<void>;
+  /** Deletes the signed-in profile and its results from this tablet, then signs out. */
+  removeProfile: () => Promise<void>;
   signOut: () => void;
   updateUser: (p: ProfilePatch) => Promise<void>;
   addActivity: (a: ActivityRecord) => void;
@@ -277,6 +279,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
+  const removeProfile = useCallback(
+    async () => {
+      if (!user) return;
+      delete usersRef.current[user.email];
+      await saveUsers();
+      await AsyncStorage.multiRemove([K.data(user.email), K.current]).catch(() => {});
+      setUser(null);
+      setData(EMPTY);
+      setActive(null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user],
+  );
+
   const signOut = useCallback(() => {
     AsyncStorage.removeItem(K.current).catch(() => {});
     setUser(null);
@@ -381,6 +397,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         signInProfile,
         resetPin,
         changePin,
+        removeProfile,
         signOut,
         updateUser,
         addActivity,

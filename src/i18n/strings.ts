@@ -299,6 +299,11 @@ const en = {
   pinSaved: "New PIN saved.",
   changePin: "Change PIN",
   dobForPin: "Date of birth (needed if the PIN is forgotten)",
+  removeProfile: "Remove this profile from the tablet",
+  removeProfileTitle: "Remove {name}?",
+  removeProfileBody: "{name} and all their results on this tablet will be deleted. Results already sent to the school dashboard stay there.",
+  remove: "Remove",
+  cancel: "Cancel",
 };
 
 export type StringKey = keyof typeof en;
@@ -546,6 +551,11 @@ const ta: Partial<Record<StringKey, string>> = {
   pinSaved: "புதிய PIN சேமிக்கப்பட்டது.",
   changePin: "PIN-ஐ மாற்று",
   dobForPin: "பிறந்த தேதி (PIN மறந்தால் தேவைப்படும்)",
+  removeProfile: "இந்த சுயவிவரத்தை டேப்லெட்டிலிருந்து நீக்கு",
+  removeProfileTitle: "{name} அவர்களை நீக்கவா?",
+  removeProfileBody: "{name} மற்றும் இந்த டேப்லெட்டில் உள்ள அவர்களின் எல்லா முடிவுகளும் நீக்கப்படும். பள்ளி டாஷ்போர்டுக்கு ஏற்கனவே அனுப்பிய முடிவுகள் அங்கேயே இருக்கும்.",
+  remove: "நீக்கு",
+  cancel: "ரத்து",
 };
 
 const hi: Partial<Record<StringKey, string>> = {
@@ -791,6 +801,11 @@ const hi: Partial<Record<StringKey, string>> = {
   pinSaved: "नया PIN सहेजा गया।",
   changePin: "PIN बदलें",
   dobForPin: "जन्म तिथि (PIN भूलने पर ज़रूरी)",
+  removeProfile: "यह प्रोफ़ाइल टैबलेट से हटाएँ",
+  removeProfileTitle: "{name} को हटाएँ?",
+  removeProfileBody: "{name} और इस टैबलेट पर उनके सभी परिणाम हटा दिए जाएँगे। स्कूल डैशबोर्ड पर पहले भेजे गए परिणाम वहीं रहेंगे।",
+  remove: "हटाएँ",
+  cancel: "रद्द करें",
 };
 
 export const DICT: Record<Lang, Partial<Record<StringKey, string>>> = { en, ta, hi };

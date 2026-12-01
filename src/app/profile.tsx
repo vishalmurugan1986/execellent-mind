@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Alert, Modal, Pressable, View } from 'react-native';
 
 import { DateFields, fromIso, GenderPicker, toIso } from '@/components/forms';
 import { Icon } from '@/components/Icon';
@@ -34,7 +34,7 @@ const ageOf = (iso: string) => {
 
 function EditDetails({ user, visible, onClose }: { user: User; visible: boolean; onClose: () => void }) {
   const { t } = useT();
-  const { updateUser, changePin } = useApp();
+  const { updateUser, changePin, removeProfile } = useApp();
   const sync = useSync();
   const [f, setF] = useState({ firstName: user.firstName, lastName: user.lastName, studentId: user.studentId ?? '', className: user.className ?? '' });
   const [dob, setDob] = useState(fromIso(user.birthday));
@@ -57,6 +57,19 @@ function EditDetails({ user, visible, onClose }: { user: User; visible: boolean;
     onClose();
     sync.syncNow();
   };
+  const remove = () =>
+    Alert.alert(t('removeProfileTitle', { name: user.firstName }), t('removeProfileBody', { name: user.firstName }), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('remove'),
+        style: 'destructive',
+        onPress: async () => {
+          onClose();
+          await removeProfile();
+          router.dismissTo('/');
+        },
+      },
+    ]);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(29,24,56,0.45)', alignItems: 'center', paddingTop: 60 }}>
@@ -104,6 +117,9 @@ function EditDetails({ user, visible, onClose }: { user: User; visible: boolean;
             />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 }}>
+            <Pressable onPress={remove} hitSlop={8} style={{ marginRight: 'auto' }}>
+              <Txt style={{ color: C.coral, fontFamily: F.semibold }}>{t('removeProfile')}</Txt>
+            </Pressable>
             {!!err && <Txt style={{ color: C.coral, fontFamily: F.semibold }}>{err}</Txt>}
             <Button title={t('save')} icon="check" onPress={save} />
           </View>

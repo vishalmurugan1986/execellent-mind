@@ -65,7 +65,7 @@ The school starts with 4 tablets for 20 children. Each new tablet takes about 10
    - a tablet name that is unique and written on the tablet, for example `Lab tablet 5`
 
    Tap **Save & connect**.
-4. **Add the children.** Tap **Sign in → Create a profile** for each child who uses this tablet: name, **Student ID**, **Class**, date of birth and a **4-digit PIN**. From then on the child taps their name on **Who is playing?** and types their PIN. A forgotten PIN is reset with **Forgot PIN?** and the child's date of birth, and **Profile → Edit details** can change it.
+4. **Add the children.** Tap **Sign in → Create a profile** for each child who uses this tablet: name, **Student ID**, **Class**, date of birth and a **4-digit PIN**. From then on the child taps their name on **Who is playing?** and types their PIN. A forgotten PIN is reset with **Forgot PIN?** and the child's date of birth, and **Profile → Edit details** can change it. When a child leaves, **Edit details → Remove this profile from the tablet** deletes them from that tablet (then remove them on the dashboard too).
 5. **Check it.** Play one short activity. The child appears on the dashboard and the tablet shows under **Tablets**.
 
 Tips for a growing lab:

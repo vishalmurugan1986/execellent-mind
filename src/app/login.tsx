@@ -35,15 +35,9 @@ export default function Login() {
   if (chosen) return <PinStep user={chosen} onBack={() => setChosen(null)} />;
 
   return (
-    <Screen back>
+    <Screen back title={t('whoIsPlaying')} subtitle={t('whoIsPlayingBody')}>
       <View style={{ gap: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
-          <View style={{ gap: 4 }}>
-            <H1>{t('whoIsPlaying')}</H1>
-            <Body>{t('whoIsPlayingBody')}</Body>
-          </View>
-          {profiles.length > 8 && <Field label="" placeholder={t('searchName')} value={q} onChangeText={setQ} style={{ width: 320 }} />}
-        </View>
+        {profiles.length > 8 && <Field label="" placeholder={t('searchName')} value={q} onChangeText={setQ} style={{ width: 360 }} />}
 
         {profiles.length === 0 ? (
           <Card style={{ alignItems: 'center', gap: 16 }} pad={40}>

@@ -34,15 +34,26 @@ const ageOf = (iso: string) => {
 
 function EditDetails({ user, visible, onClose }: { user: User; visible: boolean; onClose: () => void }) {
   const { t } = useT();
-  const { updateUser } = useApp();
+  const { updateUser, changePin } = useApp();
   const sync = useSync();
   const [f, setF] = useState({ firstName: user.firstName, lastName: user.lastName, studentId: user.studentId ?? '', className: user.className ?? '' });
   const [dob, setDob] = useState(fromIso(user.birthday));
   const [gender, setGender] = useState<User['gender']>(user.gender);
+  const [pin, setPin] = useState({ next: '', confirm: '' });
+  const [err, setErr] = useState('');
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
+  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
   const save = async () => {
+    setErr('');
     if (!f.firstName.trim()) return;
+    // A new PIN is optional here; leave both boxes empty to keep the current one.
+    if (pin.next || pin.confirm) {
+      if (!/^\d{4}$/.test(pin.next)) return setErr(t('errPin'));
+      if (pin.next !== pin.confirm) return setErr(t('errPinMatch'));
+    }
     await updateUser({ firstName: f.firstName.trim(), lastName: f.lastName.trim(), studentId: f.studentId.trim(), className: f.className.trim(), birthday: toIso(dob), gender });
+    if (pin.next) await changePin(pin.next);
+    setPin({ next: '', confirm: '' });
     onClose();
     sync.syncNow();
   };
@@ -72,7 +83,28 @@ function EditDetails({ user, visible, onClose }: { user: User; visible: boolean;
               <GenderPicker value={gender} onChange={setGender} />
             </View>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            <Field
+              style={{ flex: 1 }}
+              label={`${t('changePin')} (${t('newPin')})`}
+              value={pin.next}
+              onChangeText={(v) => setPin((p) => ({ ...p, next: digits(v) }))}
+              keyboardType="number-pad"
+              maxLength={4}
+              secureTextEntry
+            />
+            <Field
+              style={{ flex: 1 }}
+              label={t('confirmPin')}
+              value={pin.confirm}
+              onChangeText={(v) => setPin((p) => ({ ...p, confirm: digits(v) }))}
+              keyboardType="number-pad"
+              maxLength={4}
+              secureTextEntry
+            />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16 }}>
+            {!!err && <Txt style={{ color: C.coral, fontFamily: F.semibold }}>{err}</Txt>}
             <Button title={t('save')} icon="check" onPress={save} />
           </View>
         </Card>

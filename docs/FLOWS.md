@@ -21,9 +21,9 @@ same flows with its own branding, copy, artwork and games, and adds brainwave an
 | Original | Excellent Mind route | Notes |
 |---|---|---|
 | Welcome (hero + Log In / Sign Up card) | `/` | Redirects to `/home` when signed in |
-| Log In (email, password, remember me, forgot password) | `/login` | Accounts are stored on the device |
-| Sign Up (first/last name, email, phone, password ×2, birthday, gender, country) | `/signup` | |
-| Forgot password | `/forgot` | Reset with email + date of birth |
+| Who is playing? (tap your name, then a 4-digit PIN; 5 wrong tries lock it for 30 s) | `/login` | Profiles are stored on the tablet; older email profiles sign in with their password |
+| Create a profile (first/last name, Student ID, class, birthday, gender, PIN ×2) | `/signup` | |
+| Forgot PIN | `/forgot?u=…` | New PIN after confirming the date of birth |
 | Choose your training (protocol cards) | `/home` | Attention-based training only, so Home goes straight to Journey / Free play / Watch & train |
 | How would you like to train? (Programs / Minigames / Video) | `/mode` | |
 | Choose a program → levels (unlock in order) → session grid | `/programs`, `/program`, `/level` | 30 sessions: 10 + 20 |

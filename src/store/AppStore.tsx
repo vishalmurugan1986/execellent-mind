@@ -19,6 +19,7 @@ export type Settings = {
 };
 
 export type User = {
+  /** Profile key on this tablet. Older profiles used an email; new ones use `child:<uid>`. */
   email: string;
   firstName: string;
   lastName: string;
@@ -35,7 +36,11 @@ export type User = {
   /** Optional school details shown on the dashboard. */
   studentId?: string;
   className?: string;
+  /** True when the child signs in with a 4-digit PIN (salt/hash then hold the PIN). */
+  pin?: boolean;
 };
+
+export type NewChild = Pick<User, 'firstName' | 'lastName' | 'birthday' | 'gender' | 'studentId' | 'className'> & { pin: string };
 
 export type ProfilePatch = Partial<Pick<User, 'firstName' | 'lastName' | 'birthday' | 'gender' | 'studentId' | 'className'>>;
 
@@ -105,8 +110,6 @@ const K = {
 
 /* ---------------- helpers ---------------- */
 
-const norm = (e: string) => e.trim().toLowerCase();
-
 async function hashPw(pw: string, salt: string) {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pw}`);
 }
@@ -122,17 +125,21 @@ async function load<T>(key: string, fallback: T): Promise<T> {
 
 /* ---------------- context ---------------- */
 
-type SignUp = Omit<User, 'salt' | 'hash' | 'createdAt' | 'memberUntil'> & { password: string };
-
 type Ctx = {
   ready: boolean;
   settings: Settings;
   setSettings: (p: Partial<Settings>) => void;
   user: User | null;
   data: UserData;
-  signUp: (u: SignUp) => Promise<'ok' | 'exists'>;
-  signIn: (email: string, pw: string, remember: boolean) => Promise<boolean>;
-  resetPassword: (email: string, birthday: string, pw: string) => Promise<boolean>;
+  /** Every profile on this tablet, for the "Who is playing?" picker. */
+  profiles: User[];
+  createChild: (c: NewChild) => Promise<void>;
+  /** Signs a profile in with its PIN (or, for older profiles, its password). */
+  signInProfile: (key: string, secret: string) => Promise<boolean>;
+  /** Forgotten PIN: the date of birth confirms it, then a new PIN is set. */
+  resetPin: (key: string, birthday: string, pin: string) => Promise<boolean>;
+  /** Changes the signed-in child's PIN. */
+  changePin: (pin: string) => Promise<void>;
   signOut: () => void;
   updateUser: (p: ProfilePatch) => Promise<void>;
   addActivity: (a: ActivityRecord) => void;
@@ -158,6 +165,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<UserData>(EMPTY);
   const [active, setActive] = useState<ActiveSession | null>(null);
   const usersRef = useRef<Record<string, User>>({});
+  const [profiles, setProfiles] = useState<User[]>([]);
+  const refreshProfiles = () =>
+    setProfiles(Object.values(usersRef.current).sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`)));
 
   useEffect(() => {
     (async () => {
@@ -173,6 +183,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       if (changed) await AsyncStorage.setItem(K.users, JSON.stringify(usersRef.current)).catch(() => {});
+      refreshProfiles();
       const cur = await AsyncStorage.getItem(K.current).catch(() => null);
       if (cur && usersRef.current[cur]) {
         setUser(usersRef.current[cur]);
@@ -190,7 +201,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const saveUsers = () => AsyncStorage.setItem(K.users, JSON.stringify(usersRef.current)).catch(() => {});
+  const saveUsers = () => {
+    refreshProfiles();
+    return AsyncStorage.setItem(K.users, JSON.stringify(usersRef.current)).catch(() => {});
+  };
 
   const persistData = useCallback(
     (fn: (d: UserData) => UserData) => {
@@ -203,48 +217,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
-  const signUp = useCallback(async (u: SignUp) => {
-    const email = norm(u.email);
-    if (usersRef.current[email]) return 'exists';
+  const createChild = useCallback(async (c: NewChild) => {
+    const uid = Crypto.randomUUID();
+    const key = `child:${uid}`;
     const salt = Crypto.randomUUID();
     const now = Date.now();
-    const { password, ...rest } = u;
+    const { pin, ...rest } = c;
     const rec: User = {
       ...rest,
-      email,
-      uid: Crypto.randomUUID(),
+      email: key,
+      uid,
+      phone: '',
+      country: 'India',
+      pin: true,
       salt,
-      hash: await hashPw(password, salt),
+      hash: await hashPw(pin, salt),
       createdAt: now,
       memberUntil: now + 365 * 24 * 3600 * 1000,
     };
-    usersRef.current[email] = rec;
+    usersRef.current[key] = rec;
     await saveUsers();
-    await AsyncStorage.setItem(K.current, email);
+    await AsyncStorage.setItem(K.current, key);
     setUser(rec);
     setData(EMPTY);
-    return 'ok';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const signIn = useCallback(async (emailIn: string, pw: string, remember: boolean) => {
-    const email = norm(emailIn);
-    const u = usersRef.current[email];
-    if (!u || (await hashPw(pw, u.salt)) !== u.hash) return false;
-    if (remember) await AsyncStorage.setItem(K.current, email);
-    else await AsyncStorage.removeItem(K.current);
+  const signInProfile = useCallback(async (key: string, secret: string) => {
+    const u = usersRef.current[key];
+    if (!u || (await hashPw(secret, u.salt)) !== u.hash) return false;
+    await AsyncStorage.setItem(K.current, key);
     setUser(u);
-    setData(await load(K.data(email), EMPTY));
+    setData(await load(K.data(key), EMPTY));
     return true;
   }, []);
 
-  const resetPassword = useCallback(async (emailIn: string, birthday: string, pw: string) => {
-    const u = usersRef.current[norm(emailIn)];
-    if (!u || u.birthday !== birthday) return false;
+  const resetPin = useCallback(async (key: string, birthday: string, pin: string) => {
+    const u = usersRef.current[key];
+    if (!u || !u.birthday || u.birthday !== birthday) return false;
     u.salt = Crypto.randomUUID();
-    u.hash = await hashPw(pw, u.salt);
+    u.hash = await hashPw(pin, u.salt);
+    u.pin = true;
     await saveUsers();
     return true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const changePin = useCallback(
+    async (pin: string) => {
+      if (!user) return;
+      const u = usersRef.current[user.email];
+      u.salt = Crypto.randomUUID();
+      u.hash = await hashPw(pin, u.salt);
+      u.pin = true;
+      await saveUsers();
+      setUser({ ...u });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user],
+  );
 
   const signOut = useCallback(() => {
     AsyncStorage.removeItem(K.current).catch(() => {});
@@ -345,9 +376,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSettings,
         user,
         data,
-        signUp,
-        signIn,
-        resetPassword,
+        profiles,
+        createChild,
+        signInProfile,
+        resetPin,
+        changePin,
         signOut,
         updateUser,
         addActivity,

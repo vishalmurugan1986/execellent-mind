@@ -40,7 +40,7 @@
           <div>
             <p class="kicker">Students</p>
             <h1>Brainwave progress</h1>
-            <p class="muted">Each card compares a student's first activities with their latest. Click a card for the full history.</p>
+            <p class="muted">Each card shows how long a student has spent in each brainwave and how their attention is moving. Click a card for the full history.</p>
           </div>
           <div class="filters">
             <label class="field">Class <select id="class-filter"></select></label>
@@ -57,9 +57,7 @@
         <div class="tiles" id="tiles"></div>
 
         <div class="legend-bar">
-          <span><i class="sw light"></i>First 3 activities</span>
-          <span><i class="sw solid"></i>Latest 3 activities</span>
-          <span class="muted">Bands are % of total brain activity. Lower theta/beta usually goes with steadier attention.</span>
+          <span class="muted">Time in a brainwave = activity time × that wave's share of brain activity (2 min with 30% alpha = 36s of alpha). Lower theta/beta usually goes with steadier attention.</span>
         </div>
 
         <div class="students" id="students"></div>

@@ -6,6 +6,15 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 const MAX_BODY = 5 * 1024 * 1024;
 const SESSION_MS = 12 * 3600 * 1000;
 const BANDS = ['delta', 'theta', 'lowAlpha', 'highAlpha', 'lowBeta', 'highBeta', 'lowGamma', 'midGamma'];
+// Brainwave families, as on the dashboard: [name, indexes into BANDS].
+const WAVES = [['delta', [0]], ['theta', [1]], ['alpha', [2, 3]], ['beta', [4, 5]], ['gamma', [6, 7]]];
+
+/** Seconds spent in each wave: the activity's length split by each wave's share (blank without data). */
+function waveSeconds(a) {
+  const total = Array.isArray(a.bands) ? a.bands.reduce((s, x) => s + x, 0) : 0;
+  if (!(total > 0) || !(a.durationSec > 0)) return WAVES.map(() => '');
+  return WAVES.map(([, idx]) => Math.round((a.durationSec * idx.reduce((s, i) => s + a.bands[i], 0)) / total));
+}
 
 const same = (a, b) => {
   const x = createHash('sha256').update(String(a)).digest();
@@ -129,10 +138,12 @@ export function createHandler({ config, store, serveStatic }) {
     const { children, activities } = await store.allData();
     const byId = Object.fromEntries(children.map((c) => [c.id, c]));
     return csv([
-      ['child_id', 'student_id', 'first_name', 'last_name', 'class', 'date', 'game', 'protocol', 'score', 'avg_target', 'attention', 'pct_on_target', 'stars', 'duration_sec', ...BANDS.map((b) => `${b}_pct`)],
+      ['child_id', 'student_id', 'first_name', 'last_name', 'class', 'date', 'game', 'protocol', 'score', 'avg_target', 'attention', 'pct_on_target', 'stars', 'duration_sec',
+        ...WAVES.map(([w]) => `${w}_sec`), ...BANDS.map((b) => `${b}_pct`)],
       ...activities.map((a) => {
         const c = byId[a.childId] ?? {};
-        return [a.childId, c.studentId, c.firstName, c.lastName, c.className, new Date(a.at).toISOString(), a.game, a.protocol, a.score, a.avg, a.att, a.pctAbove, a.stars, a.durationSec, ...(a.bands ?? BANDS.map(() => ''))];
+        return [a.childId, c.studentId, c.firstName, c.lastName, c.className, new Date(a.at).toISOString(), a.game, a.protocol, a.score, a.avg, a.att, a.pctAbove, a.stars, a.durationSec,
+          ...waveSeconds(a), ...(a.bands ?? BANDS.map(() => ''))];
       }),
     ]);
   }

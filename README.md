@@ -65,7 +65,7 @@ The school starts with 4 tablets for 20 children. Each new tablet takes about 10
    - a tablet name that is unique and written on the tablet, for example `Lab tablet 5`
 
    Tap **Save & connect**.
-4. **Add the children.** Create a profile for each child who uses this tablet. On **Profile → Edit details** give each child their **Student ID** and **Class**.
+4. **Add the children.** Tap **Sign in → Create a profile** for each child who uses this tablet: name, **Student ID**, **Class**, date of birth and a **4-digit PIN**. From then on the child taps their name on **Who is playing?** and types their PIN. A forgotten PIN is reset with **Forgot PIN?** and the child's date of birth, and **Profile → Edit details** can change it.
 5. **Check it.** Play one short activity. The child appears on the dashboard and the tablet shows under **Tablets**.
 
 Tips for a growing lab:
@@ -134,9 +134,11 @@ If a tablet is offline, its results wait on the tablet and upload when it is bac
 Open the dashboard address in a browser and sign in with the admin password. It shows only what is needed to follow each student:
 
 - **Summary tiles:** students, active in the last 7 days, activities played, average attention change, students improving.
-- **One card per student:** current attention and its change, a brainwave bar chart (delta, theta, alpha, beta and gamma, first 3 activities against latest 3), the theta/beta ratio, and an attention trend line.
+- **One card per student:** current attention and its change, the **time spent in each brainwave** (delta, theta, alpha, beta, gamma) across all activities, the theta/beta ratio, and an attention trend line.
 - **Filters:** class, search by name or Student ID, sort by name, most improved, needs support or last active.
-- **Student detail** (click a card): band bars first vs latest, every band per activity, attention per activity, and the full activity history.
+- **Student detail** (click a card): total time in each brainwave, the average time per activity in the first activities against the latest, time in each wave per activity, attention per activity, and the full activity history with each wave's time.
+
+Time in a brainwave is the activity's length split by that wave's share of brain activity: a 2-minute game with 30% alpha counts as 36 seconds of alpha. The CSV export has the same values in seconds (`delta_sec` … `gamma_sec`).
 - **Tablets:** each tablet that syncs and when it last did. A tablet with no students (for example a retired one) can be removed.
 - **Export CSV** of every activity for the school management system.
 
@@ -165,7 +167,7 @@ There is also a guided 30-session journey and a video mode where the picture sta
 
 ## Profile
 
-Name, age, class and Student ID (Edit details), sessions done, average attention, time on target, minutes played, an attention chart per activity, the child's brainwave profile (first vs latest), the progress questionnaire, and the dashboard sync status.
+Name, age, class, Student ID and PIN (Edit details), sessions done, average attention, time on target, minutes played, an attention chart per activity, the child's brainwave profile (first vs latest), the progress questionnaire, and the dashboard sync status.
 
 ## Is the data real?
 

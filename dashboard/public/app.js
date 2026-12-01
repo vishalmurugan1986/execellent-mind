@@ -38,12 +38,47 @@ function activityMetrics(a) {
   return m;
 }
 
+/**
+ * Time spent in each brainwave during one activity, in seconds: the activity's length split by each
+ * wave's share of total brain activity (for example 120 s with 30% alpha = 36 s of alpha).
+ */
+function waveSeconds(a) {
+  if (!Array.isArray(a.bands) || a.bands.length !== 8 || !(a.durationSec > 0)) return null;
+  const total = a.bands.reduce((s, x) => s + x, 0);
+  if (!(total > 0)) return null;
+  const o = {};
+  for (const [k, idx] of BANDS) o[k] = (a.durationSec * idx.reduce((s, i) => s + a.bands[i], 0)) / total;
+  return o;
+}
+const sumWaves = (list) => Object.fromEntries(BANDS.map(([k]) => [k, list.reduce((s, x) => s + x[k], 0)]));
+const avgWaves = (list) => (list.length ? Object.fromEntries(BANDS.map(([k]) => [k, list.reduce((s, x) => s + x[k], 0) / list.length])) : null);
+
+/** Duration for people: 45s, 12m 05s, 1h 20m. */
+const dur = (sec) => {
+  if (sec == null || !Number.isFinite(sec)) return '–';
+  const s = Math.round(sec);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+/** Compact duration for tables: 0:45, 12:05, 1:20:00. */
+const mss = (sec) => {
+  if (sec == null || !Number.isFinite(sec)) return '–';
+  const s = Math.round(sec);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+};
+
 /** First activities vs latest (windows never overlap). Rounds with no usable signal are skipped. */
 function summarize(acts) {
   const all = [...acts].sort((a, b) => a.at - b.at);
   const chrono = all.filter((a) => (a.durationSec ?? 0) >= 5);
   const series = chrono.map(activityMetrics);
   const n = Math.max(1, Math.min(3, Math.floor(chrono.length / 2)));
+  const waveSeries = chrono.map(waveSeconds);
+  const waves = waveSeries.filter(Boolean);
+  const nw = Math.max(1, Math.min(3, Math.floor(waves.length / 2)));
   const pick = (end) => {
     const o = {};
     for (const k of KEYS) {
@@ -63,6 +98,12 @@ function summarize(acts) {
     latest: pick(true),
     series,
     acts: chrono,
+    // Time in each brainwave: total over all activities, and the average per activity in the
+    // first and latest activities (so longer or shorter games don't skew the comparison).
+    waveTotal: waves.length ? sumWaves(waves) : null,
+    waveFirst: waves.length >= 2 ? avgWaves(waves.slice(0, nw)) : null,
+    waveLatest: waves.length ? avgWaves(waves.slice(-nw)) : null,
+    waveSeries,
   };
 }
 
@@ -102,23 +143,43 @@ const dateStr = (ms) => new Date(ms).toLocaleDateString(undefined, { day: 'numer
 
 /* ---------------- charts (inline SVG) ---------------- */
 
-/** Grouped bars: each brainwave band, first (light) vs latest (solid). */
-function bandBars(first, latest, { width = 340, height = 150 } = {}) {
-  const top = 14, bottom = 30, h = height - top - bottom;
-  const max = Math.max(20, ...BANDS.flatMap(([k]) => [first[k] ?? 0, latest[k] ?? 0])) * 1.1;
+/** Grouped bars per brainwave, first (light) vs latest (solid), both labelled with their time. */
+function waveCompare(first, latest, { width = 640, height = 210 } = {}) {
+  const top = 30, bottom = 30, h = height - top - bottom;
+  const max = Math.max(1, ...BANDS.flatMap(([k]) => [first?.[k] ?? 0, latest?.[k] ?? 0])) * 1.08;
   const slot = width / BANDS.length;
-  const bw = Math.min(22, slot * 0.3);
-  let out = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Brainwave bands, first vs latest">`;
+  const bw = Math.min(40, slot * 0.32);
+  let out = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Time in each brainwave per activity, first vs latest">`;
   out += `<line x1="0" x2="${width}" y1="${top + h}" y2="${top + h}" stroke="#DED8F2"/>`;
   BANDS.forEach(([k, , c, label], i) => {
     const cx = slot * i + slot / 2;
-    const fh = ((first[k] ?? 0) / max) * h;
-    const l = latest[k] ?? 0;
-    const lh = (l / max) * h;
-    out += `<rect x="${cx - bw - 2}" y="${top + h - fh}" width="${bw}" height="${fh}" rx="4" fill="${c}" opacity="0.38"/>`;
-    out += `<rect x="${cx + 2}" y="${top + h - lh}" width="${bw}" height="${lh}" rx="4" fill="${c}"/>`;
-    out += `<text x="${cx + 2 + bw / 2}" y="${top + h - lh - 4}" font-size="10" font-weight="800" fill="#1D1838" text-anchor="middle">${Math.round(l)}</text>`;
-    out += `<text x="${cx}" y="${height - 10}" font-size="11" fill="#55506F" text-anchor="middle">${label.split(' ')[0]}</text>`;
+    const f = first?.[k], l = latest?.[k] ?? 0;
+    const fh = ((f ?? 0) / max) * h, lh = (l / max) * h;
+    if (f != null) {
+      out += `<rect x="${cx - bw - 3}" y="${top + h - fh}" width="${bw}" height="${fh}" rx="5" fill="${c}" opacity="0.38"/>`;
+      out += `<text x="${cx - 3 - bw / 2}" y="${top + h - fh - 5}" font-size="11" fill="#55506F" text-anchor="middle">${dur(f)}</text>`;
+    }
+    const lx = f != null ? cx + 3 : cx - bw / 2;
+    out += `<rect x="${lx}" y="${top + h - lh}" width="${bw}" height="${lh}" rx="5" fill="${c}"/>`;
+    out += `<text x="${lx + bw / 2}" y="${top + h - lh - 5}" font-size="11" font-weight="800" fill="#1D1838" text-anchor="middle">${dur(l)}</text>`;
+    out += `<text x="${cx}" y="${height - 9}" font-size="12" fill="#55506F" text-anchor="middle">${label}</text>`;
+  });
+  return out + '</svg>';
+}
+
+/** Horizontal bars: total time in each brainwave, labelled as a duration. */
+function waveTime(totals, { width = 340 } = {}) {
+  const rowH = 26, labelW = 74, valueW = 70, barW = width - labelW - valueW;
+  const max = Math.max(1, ...BANDS.map(([k]) => totals[k] ?? 0));
+  const height = BANDS.length * rowH;
+  let out = `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="Time in each brainwave">`;
+  BANDS.forEach(([k, , c, label], i) => {
+    const y = i * rowH;
+    const v = totals[k] ?? 0;
+    out += `<text x="0" y="${y + 17}" font-size="12" fill="#55506F">${label}</text>`;
+    out += `<rect x="${labelW}" y="${y + 6}" width="${barW}" height="14" rx="7" fill="#F2EFFD"/>`;
+    out += `<rect x="${labelW}" y="${y + 6}" width="${Math.max(3, (v / max) * barW)}" height="14" rx="7" fill="${c}"/>`;
+    out += `<text x="${width}" y="${y + 17}" font-size="12" font-weight="800" fill="#1D1838" text-anchor="end">${dur(v)}</text>`;
   });
   return out + '</svg>';
 }
@@ -271,8 +332,8 @@ function card(r) {
   const meta = [r.className ? `Class ${r.className}` : '', r.studentId ? `ID ${r.studentId}` : '', ageOf(r.birthday) != null ? `${ageOf(r.birthday)} yrs` : ''].filter(Boolean).join(' · ');
   const body = !s.count
     ? '<p class="empty">Not played yet.</p>'
-    : `<div class="sub"><span>Brainwaves</span><span class="muted small">θ/β ${fmt('tbr', s.first.tbr)} → <b>${fmt('tbr', s.latest.tbr)}</b> ${delta('tbr', changeOf(s, 'tbr'))}</span></div>
-       ${s.hasBands ? bandBars(s.first, s.latest) : '<p class="empty small">No brainwave data in these rounds.</p>'}
+    : `<div class="sub"><span>Time in each brainwave</span><span class="muted small">θ/β ${fmt('tbr', s.first.tbr)} → <b>${fmt('tbr', s.latest.tbr)}</b> ${delta('tbr', changeOf(s, 'tbr'))}</span></div>
+       ${s.waveTotal ? waveTime(s.waveTotal) : '<p class="empty small">No brainwave data in these rounds.</p>'}
        <div class="sub"><span>Attention per activity</span></div>
        ${sparkline(s.series.map((m) => m.focus).slice(-20), r.color)}`;
   return `<article class="card student" data-key="${esc(r.key)}" tabindex="0">
@@ -314,14 +375,15 @@ function openStudent(key) {
   const r = state.students.find((x) => x.key === key);
   if (!r) return;
   const s = r.s;
-  const bandSeries = BANDS.map(([k, , c]) => ({ color: c, values: s.series.map((m) => m[k]).slice(-30) }));
-  const peak = Math.max(20, ...bandSeries.flatMap((x) => x.values.filter((v) => v != null)));
+  const waveSeries = BANDS.map(([k, , c]) => ({ color: c, values: s.waveSeries.map((w) => (w ? w[k] : null)).slice(-30) }));
+  const peak = Math.max(30, ...waveSeries.flatMap((x) => x.values.filter((v) => v != null)));
   const history = [...s.acts]
     .reverse()
     .slice(0, 60)
     .map((a) => {
       const m = activityMetrics(a);
-      return `<tr><td>${esc(dateStr(a.at))}</td><td>${esc(GAME[a.game] ?? a.game)}</td><td>${a.score ?? '–'}</td><td>${a.pctAbove ?? '–'}%</td><td>${fmt('focus', m.focus)}</td><td>${fmt('tbr', m.tbr)}</td><td>${'★'.repeat(a.stars ?? 0) || '–'}</td></tr>`;
+      const w = waveSeconds(a);
+      return `<tr><td>${esc(dateStr(a.at))}</td><td>${esc(GAME[a.game] ?? a.game)}</td><td>${mss(a.durationSec)}</td>${BANDS.map(([k]) => `<td>${w ? mss(w[k]) : '–'}</td>`).join('')}<td>${fmt('focus', m.focus)}</td><td>${a.pctAbove ?? '–'}%</td><td>${fmt('tbr', m.tbr)}</td><td>${'★'.repeat(a.stars ?? 0) || '–'}</td></tr>`;
     })
     .join('');
   const tablets = r.deviceIds.map((id) => state.raw.devices.find((x) => x.id === id)?.name ?? '–').join(', ');
@@ -336,11 +398,14 @@ function openStudent(key) {
       <div class="tile"><b>${s.onTarget ?? '–'}${s.onTarget == null ? '' : '%'}</b><span>Time on target</span></div>
       <div class="tile"><b>${s.count}</b><span>Activities · ${s.minutes} min</span></div>
     </div>
-    <article class="card"><h2>Brainwave bands, first vs latest</h2>${s.hasBands ? bandBars(s.first, s.latest, { width: 640, height: 200 }) : '<p class="empty">No brainwave data yet.</p>'}</article>
-    <article class="card"><div class="row-between"><h2>Brainwave bands per activity</h2><div class="legend">${BANDS.map(([, , c, l]) => `<span><i class="dot" style="background:${c}"></i>${l}</span>`).join('')}</div></div>
-      ${lineChart(bandSeries, { width: 700, height: 230, yMax: Math.ceil(peak / 10) * 10, fmtY: (v) => `${Math.round(v)}%` })}</article>
+    <article class="card"><h2>Time in each brainwave</h2><p class="muted small">All ${s.count} ${s.count === 1 ? 'activity' : 'activities'} together (${dur(s.acts.reduce((t, a) => t + (a.durationSec ?? 0), 0))}).</p>
+      ${s.waveTotal ? waveTime(s.waveTotal, { width: 640 }) : '<p class="empty">No brainwave data yet.</p>'}</article>
+    <article class="card"><h2>Time per activity, first vs latest</h2><p class="muted small">${s.waveFirst ? 'Average time in each wave per activity: first activities (light) vs latest (solid).' : 'The comparison appears after 2 activities.'}</p>
+      ${s.waveLatest ? waveCompare(s.waveFirst, s.waveLatest) : '<p class="empty">No brainwave data yet.</p>'}</article>
+    <article class="card"><div class="row-between"><h2>Time in each brainwave per activity</h2><div class="legend">${BANDS.map(([, , c, l]) => `<span><i class="dot" style="background:${c}"></i>${l}</span>`).join('')}</div></div>
+      ${lineChart(waveSeries, { width: 700, height: 230, yMax: Math.ceil(peak / 30) * 30, fmtY: (v) => mss(v) })}</article>
     <article class="card"><h2>Attention per activity</h2>${lineChart([{ color: r.color, values: s.series.map((m) => m.focus).slice(-30), dots: true }], { width: 700, height: 200 })}</article>
-    <article class="card"><h2>Activity history</h2><div class="table-wrap"><table class="history"><thead><tr><th>Date</th><th>Game</th><th>Score</th><th>On target</th><th>Attention</th><th>θ/β</th><th>Stars</th></tr></thead><tbody>${history || '<tr><td class="empty">No activities yet.</td></tr>'}</tbody></table></div></article>
+    <article class="card"><h2>Activity history</h2><p class="muted small">Times are minutes:seconds.</p><div class="table-wrap"><table class="history"><thead><tr><th>Date</th><th>Game</th><th>Length</th>${BANDS.map(([, , , l]) => `<th>${l.split(' ')[0]}</th>`).join('')}<th>Attention</th><th>On target</th><th>θ/β</th><th>Stars</th></tr></thead><tbody>${history || '<tr><td class="empty">No activities yet.</td></tr>'}</tbody></table></div></article>
     <div class="row-end"><button class="btn danger" id="remove-child">Remove from dashboard</button></div>`;
   $('drawer').hidden = false;
   $('remove-child').onclick = async () => {
